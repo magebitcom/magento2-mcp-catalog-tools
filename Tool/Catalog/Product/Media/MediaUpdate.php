@@ -20,8 +20,11 @@ use Magebit\Mcp\Model\Tool\ToolResult;
 use Magebit\Mcp\Model\Tool\WriteMode;
 use Magebit\McpCatalogTools\Model\EntityFinder;
 use Magebit\McpCatalogTools\Model\Media\MediaGalleryEntryBuilder;
+use Magento\Catalog\Api\Data\ProductAttributeMediaGalleryEntryInterface;
+use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductAttributeMediaGalleryManagementInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 
 /**
  * MCP write tool `catalog.product.media.update`. PATCH-style: only the metadata
@@ -150,7 +153,7 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
             ? (int) $arguments['entry_id']
             : 0;
 
-        $entry = $this->galleryManagement->get($sku, $entryId);
+        $entry = $this->findEntry($product, $entryId);
         $this->entryBuilder->applyPatch($entry, $arguments);
 
         $this->galleryManagement->update($sku, $entry);
@@ -180,5 +183,27 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
                 'entry_id' => $entryId,
             ]
         );
+    }
+
+    /**
+     * Look the entry up on the loaded product instead of via the gallery management `get()`.
+     *
+     * `get()` attaches the image file as base64 `content`; passing that entry to `update()`
+     * makes Magento treat it as a new upload and rewrite the file under a new name (`_1`).
+     *
+     * @param ProductInterface $product
+     * @param int $entryId
+     * @return ProductAttributeMediaGalleryEntryInterface
+     * @throws NoSuchEntityException
+     */
+    private function findEntry(ProductInterface $product, int $entryId): ProductAttributeMediaGalleryEntryInterface
+    {
+        foreach ($product->getMediaGalleryEntries() ?? [] as $entry) {
+            if ((int) $entry->getId() === $entryId) {
+                return $entry;
+            }
+        }
+
+        throw new NoSuchEntityException(__("The image doesn't exist. Verify and try again."));
     }
 }
