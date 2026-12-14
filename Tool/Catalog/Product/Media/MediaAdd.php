@@ -21,8 +21,10 @@ use Magebit\Mcp\Model\Tool\WriteMode;
 use Magebit\McpCatalogTools\Model\EntityFinder;
 use Magebit\McpCatalogTools\Model\Media\ImagePayloadDecoder;
 use Magebit\McpCatalogTools\Model\Media\MediaGalleryEntryBuilder;
+use Magebit\McpCatalogTools\Model\StoreScope;
 use Magento\Catalog\Api\ProductAttributeMediaGalleryManagementInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\Store;
 
 /**
  * MCP write tool `catalog.product.media.add`. Takes the image inline as base64,
@@ -38,12 +40,14 @@ class MediaAdd implements ToolInterface, UnderlyingAclAwareInterface
      * @param ImagePayloadDecoder $imagePayloadDecoder
      * @param MediaGalleryEntryBuilder $entryBuilder
      * @param ProductAttributeMediaGalleryManagementInterface $galleryManagement
+     * @param StoreScope $storeScope
      */
     public function __construct(
         private readonly EntityFinder $entityFinder,
         private readonly ImagePayloadDecoder $imagePayloadDecoder,
         private readonly MediaGalleryEntryBuilder $entryBuilder,
-        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement
+        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement,
+        private readonly StoreScope $storeScope
     ) {
     }
 
@@ -78,7 +82,8 @@ class MediaAdd implements ToolInterface, UnderlyingAclAwareInterface
             . 'image, thumbnail, or swatch; each role belongs to one image at a '
             . 'time, so assigning it here removes it from whichever image held it '
             . 'before. Larger uploads may need the MCP server\'s '
-            . '"Max Request Body" setting and the web server body limit raised.';
+            . '"Max Request Body" setting and the web server body limit raised. '
+            . 'Roles, label, position and the disabled flag are saved at global/default scope.';
     }
 
     /**
@@ -175,9 +180,16 @@ class MediaAdd implements ToolInterface, UnderlyingAclAwareInterface
         $entry = $this->entryBuilder->build($arguments);
         $entry->setContent($content);
 
-        $entryId = $this->galleryManagement->create($sku, $entry);
+        // Roles, label, position and "disabled" are stored per scope. The `/mcp` endpoint runs in a
+        // store view, so without pinning the default scope they would land on that store view only.
+        [$entryId, $created] = $this->storeScope->run(
+            Store::DEFAULT_STORE_ID,
+            function () use ($sku, $entry): array {
+                $entryId = (int) $this->galleryManagement->create($sku, $entry);
 
-        $created = $this->galleryManagement->get($sku, (int) $entryId);
+                return [$entryId, $this->galleryManagement->get($sku, $entryId)];
+            }
+        );
         $file = $created->getFile();
 
         $result = [

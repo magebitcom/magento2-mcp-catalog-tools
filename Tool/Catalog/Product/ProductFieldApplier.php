@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Magebit\McpCatalogTools\Tool\Catalog\Product;
 
+use Magento\Catalog\Api\Data\CategoryLinkInterface;
+use Magento\Catalog\Api\Data\CategoryLinkInterfaceFactory;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Model\Product as ProductModel;
 use Magento\Framework\DataObject;
@@ -19,6 +21,14 @@ use Magento\Framework\Exception\LocalizedException;
  */
 class ProductFieldApplier
 {
+    /**
+     * @param CategoryLinkInterfaceFactory $categoryLinkFactory
+     */
+    public function __construct(
+        private readonly CategoryLinkInterfaceFactory $categoryLinkFactory
+    ) {
+    }
+
     /**
      * Apply every optional ProductInterface field present in `$args`. Safe on
      * either a brand-new or an already-loaded product; required fields are the
@@ -142,6 +152,7 @@ class ProductFieldApplier
 
         if ($product instanceof ProductModel) {
             $product->setCategoryIds($ids);
+            $this->replaceCategoryLinks($product, $ids);
             return;
         }
         if ($product instanceof DataObject) {
@@ -155,6 +166,40 @@ class ProductFieldApplier
                 get_class($product)
             )
         );
+    }
+
+    /**
+     * Make the `category_links` extension attribute agree with `$ids`. A loaded product carries its
+     * old links there, and Magento's category link save handler merges them with the ids set through
+     * `setCategoryIds()`, so without this a category could only be added, never removed.
+     *
+     * @param ProductInterface $product
+     * @param array<int, int> $ids
+     * @return void
+     */
+    private function replaceCategoryLinks(ProductInterface $product, array $ids): void
+    {
+        $extension = $product->getExtensionAttributes();
+        if ($extension === null) {
+            return;
+        }
+
+        $positions = [];
+        foreach ($extension->getCategoryLinks() ?? [] as $link) {
+            $positions[(int) $link->getCategoryId()] = (int) $link->getPosition();
+        }
+
+        $links = [];
+        foreach ($ids as $id) {
+            /** @var CategoryLinkInterface $link */
+            $link = $this->categoryLinkFactory->create();
+            $link->setCategoryId((string) $id);
+            $link->setPosition($positions[$id] ?? 0);
+            $links[] = $link;
+        }
+
+        $extension->setCategoryLinks($links);
+        $product->setExtensionAttributes($extension);
     }
 
     /**
