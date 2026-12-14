@@ -115,7 +115,7 @@ class MediaToolsTest extends TestCase
         }
     }
 
-    public function testAddWritesAtDefaultScope(): void
+    public function testAddLoadsTheProductAtDefaultScopeAndWritesThere(): void
     {
         $content = $this->createMock(ImageContentInterface::class);
         $decoder = $this->createMock(ImagePayloadDecoder::class);
@@ -137,6 +137,14 @@ class MediaToolsTest extends TestCase
             return $this->entry;
         });
 
+        $this->entityFinder = $this->createMock(EntityFinder::class);
+        $addProduct = $this->createMock(ProductInterface::class);
+        $addProduct->method('getSku')->willReturn('SKU');
+        $this->entityFinder->expects($this->once())
+            ->method('productFrom')
+            ->with($this->anything(), 0)
+            ->willReturn($addProduct);
+
         $tool = new MediaAdd(
             $this->entityFinder,
             $decoder,
@@ -149,7 +157,7 @@ class MediaToolsTest extends TestCase
         $this->assertSame(['switch:0', 'create', 'get', 'switch:1'], $this->calls);
     }
 
-    public function testRemoveWritesAtDefaultScope(): void
+    public function testRemoveLoadsTheProductAtDefaultScopeAndWritesThere(): void
     {
         $this->galleryManagement->method('get')->with('SKU', 7)->willReturn($this->entry);
         $this->galleryManagement->expects($this->once())
@@ -159,6 +167,14 @@ class MediaToolsTest extends TestCase
                 $this->calls[] = 'remove';
                 return true;
             });
+
+        $this->entityFinder = $this->createMock(EntityFinder::class);
+        $removeProduct = $this->createMock(ProductInterface::class);
+        $removeProduct->method('getSku')->willReturn('SKU');
+        $this->entityFinder->expects($this->once())
+            ->method('productFrom')
+            ->with($this->anything(), 0)
+            ->willReturn($removeProduct);
 
         $tool = new MediaRemove($this->entityFinder, $this->galleryManagement, $this->storeScope);
         $tool->execute(['sku' => 'SKU', 'entry_id' => 7]);

@@ -164,7 +164,7 @@ class MediaAdd implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
-        $product = $this->entityFinder->productFrom($arguments);
+        $product = $this->entityFinder->productFrom($arguments, Store::DEFAULT_STORE_ID);
         $sku = (string) $product->getSku();
 
         $payload = $arguments['content_base64'] ?? null;

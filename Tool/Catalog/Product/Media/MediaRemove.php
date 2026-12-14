@@ -126,7 +126,7 @@ class MediaRemove implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
-        $product = $this->entityFinder->productFrom($arguments);
+        $product = $this->entityFinder->productFrom($arguments, Store::DEFAULT_STORE_ID);
         $sku = (string) $product->getSku();
         $entryId = isset($arguments['entry_id']) && is_numeric($arguments['entry_id'])
             ? (int) $arguments['entry_id']

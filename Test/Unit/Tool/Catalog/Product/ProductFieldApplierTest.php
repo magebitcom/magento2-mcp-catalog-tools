@@ -57,7 +57,7 @@ class ProductFieldApplierTest extends TestCase
     /**
      * @param array<int, array{int, int}> $links [category id, position]
      */
-    private function extensionWithOldLinks(array $links): ProductExtensionInterface
+    private function extensionWithOldLinks(array $links): ProductExtensionInterface&MockObject
     {
         $old = [];
         foreach ($links as [$id, $position]) {
@@ -76,7 +76,7 @@ class ProductFieldApplierTest extends TestCase
      * @param int[] $ids
      * @return array<int, array{int, int}> the [category id, position] pairs set as the extension attribute
      */
-    private function applyCategoryIds(ProductExtensionInterface $extension, array $ids): array
+    private function applyCategoryIds(ProductExtensionInterface&MockObject $extension, array $ids): array
     {
         $set = null;
         $extension->method('setCategoryLinks')
@@ -103,7 +103,7 @@ class ProductFieldApplierTest extends TestCase
      *
      * @return ProductExtensionInterface&MockObject
      */
-    private function extensionMock(): ProductExtensionInterface
+    private function extensionMock(): ProductExtensionInterface&MockObject
     {
         $missing = array_values(array_filter(
             ['getCategoryLinks', 'setCategoryLinks'],
@@ -135,43 +135,22 @@ class ProductFieldApplierTest extends TestCase
     {
         $factory = $this->createMock(CategoryLinkInterfaceFactory::class);
         $factory->method('create')->willReturnCallback(function (): CategoryLinkInterface {
-            return new class implements CategoryLinkInterface {
-                private ?string $categoryId = null;
-                private int $position = 0;
+            $state = new \stdClass();
+            $state->categoryId = null;
+            $state->position = 0;
+            $link = $this->createMock(CategoryLinkInterface::class);
+            $link->method('setCategoryId')->willReturnCallback(function ($id) use ($state, $link) {
+                $state->categoryId = (string) $id;
+                return $link;
+            });
+            $link->method('setPosition')->willReturnCallback(function ($position) use ($state, $link) {
+                $state->position = (int) $position;
+                return $link;
+            });
+            $link->method('getCategoryId')->willReturnCallback(fn () => $state->categoryId);
+            $link->method('getPosition')->willReturnCallback(fn () => $state->position);
 
-                public function getPosition()
-                {
-                    return $this->position;
-                }
-
-                public function setPosition($position)
-                {
-                    $this->position = (int) $position;
-                    return $this;
-                }
-
-                public function getCategoryId()
-                {
-                    return $this->categoryId;
-                }
-
-                public function setCategoryId($categoryId)
-                {
-                    $this->categoryId = (string) $categoryId;
-                    return $this;
-                }
-
-                public function getExtensionAttributes()
-                {
-                    return null;
-                }
-
-                public function setExtensionAttributes(
-                    \Magento\Catalog\Api\Data\CategoryLinkExtensionInterface $extensionAttributes
-                ) {
-                    return $this;
-                }
-            };
+            return $link;
         });
 
         return new ProductFieldApplier($factory);
