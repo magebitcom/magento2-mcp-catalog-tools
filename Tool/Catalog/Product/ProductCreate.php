@@ -24,6 +24,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\CatalogInventory\Api\StockRegistryInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Store\Model\Store;
 
 /**
@@ -69,7 +70,8 @@ class ProductCreate implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function getDescription(): string
     {
-        return 'Create a new catalog product. Required: `sku`, `name`, '
+        return 'Create a new catalog product; an existing `sku` is refused, use '
+            . '`catalog_product_update` to change a product. Required: `sku`, `name`, '
             . '`price`, `attribute_set_id`, `type_id`, `status`, `visibility`. '
             . '`weight` is required for physical products. `custom_attributes` '
             . 'is a map of attribute_code => value for any EAV attributes '
@@ -159,6 +161,8 @@ class ProductCreate implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
+        $this->assertSkuIsFree($arguments);
+
         $product = $this->productFactory->create();
 
         $this->fieldApplier->applyOptional($product, $arguments);
@@ -198,6 +202,33 @@ class ProductCreate implements ToolInterface, UnderlyingAclAwareInterface
                 'sku' => (string) $saved->getSku(),
                 'type_id' => (string) $saved->getTypeId(),
             ]
+        );
+    }
+
+    /**
+     * Refuse an existing SKU: the repository would merge the save into that product, replacing its
+     * values and dropping its website and category assignments.
+     *
+     * @param array $arguments
+     * @phpstan-param array<string, mixed> $arguments
+     * @return void
+     * @throws LocalizedException
+     */
+    private function assertSkuIsFree(array $arguments): void
+    {
+        $sku = $arguments['sku'] ?? null;
+        if (!is_string($sku) || $sku === '') {
+            return;
+        }
+
+        try {
+            $this->productRepository->get($sku);
+        } catch (NoSuchEntityException) {
+            return;
+        }
+
+        throw new LocalizedException(
+            __('A product with SKU "%1" already exists. Use catalog_product_update to change it.', $sku)
         );
     }
 

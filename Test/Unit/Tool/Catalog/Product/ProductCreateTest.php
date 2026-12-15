@@ -15,6 +15,8 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product;
 use Magento\CatalogInventory\Api\Data\StockItemInterface;
 use Magento\CatalogInventory\Api\StockRegistryInterface;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
 use PHPUnit\Framework\TestCase;
 
 class ProductCreateTest extends TestCase
@@ -38,6 +40,7 @@ class ProductCreateTest extends TestCase
         $factory->method('create')->willReturn($product);
 
         $repository = $this->createMock(ProductRepositoryInterface::class);
+        $repository->method('get')->willThrowException(new NoSuchEntityException());
         $repository->expects($this->once())
             ->method('save')
             ->with($product)
@@ -71,6 +74,7 @@ class ProductCreateTest extends TestCase
         $factory->method('create')->willReturn($product);
 
         $repository = $this->createMock(ProductRepositoryInterface::class);
+        $repository->method('get')->willThrowException(new NoSuchEntityException());
         $repository->method('save')->willReturn($product);
 
         $stockItem = $this->createMock(StockItemInterface::class);
@@ -102,5 +106,33 @@ class ProductCreateTest extends TestCase
         $text = $result->getContent()[0]['text'];
         $this->assertIsString($text);
         $this->assertStringContainsString('"is_in_stock": true', $text);
+    }
+
+    public function testRefusesExistingSkuWithoutSaving(): void
+    {
+        $repository = $this->createMock(ProductRepositoryInterface::class);
+        $repository->expects($this->once())
+            ->method('get')
+            ->with('taken-sku')
+            ->willReturn($this->createMock(Product::class));
+        $repository->expects($this->never())->method('save');
+
+        $factory = $this->createMock(ProductInterfaceFactory::class);
+        $factory->expects($this->never())->method('create');
+
+        $stockRegistry = $this->createMock(StockRegistryInterface::class);
+        $stockRegistry->expects($this->never())->method('updateStockItemBySku');
+
+        $tool = new ProductCreate(
+            $repository,
+            $factory,
+            $this->createMock(ProductFieldApplier::class),
+            $stockRegistry
+        );
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('A product with SKU "taken-sku" already exists. Use catalog_product_update');
+
+        $tool->execute(['sku' => 'taken-sku', 'name' => 'New', 'price' => 1.0]);
     }
 }

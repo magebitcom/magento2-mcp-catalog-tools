@@ -69,7 +69,7 @@ class CategoryCreate implements ToolInterface, UnderlyingAclAwareInterface
     public function getDescription(): string
     {
         return 'Create a new catalog category. Required: `name` and '
-            . '`parent_id`. Use `catalog_category_list` with '
+            . '`parent_id`; `is_active` defaults to true. Use `catalog_category_list` with '
             . '`filters: {level_to: 1}` to discover root category ids first. '
             . 'Values are stored at global/default scope.';
     }
@@ -82,7 +82,7 @@ class CategoryCreate implements ToolInterface, UnderlyingAclAwareInterface
         return Schema::object()
             ->string('name', fn (StringBuilder $s) => $s->minLength(1)->required())
             ->integer('parent_id', fn (IntegerBuilder $i) => $i->minimum(1)->required())
-            ->boolean('is_active', fn (BooleanBuilder $b) => $b)
+            ->boolean('is_active', fn (BooleanBuilder $b) => $b->description('Defaults to true when omitted.'))
             ->boolean('include_in_menu', fn (BooleanBuilder $b) => $b)
             ->integer('position', fn (IntegerBuilder $i) => $i->minimum(0))
             ->string('url_key', fn (StringBuilder $s) => $s)
@@ -140,6 +140,9 @@ class CategoryCreate implements ToolInterface, UnderlyingAclAwareInterface
     public function execute(array $arguments): ToolResultInterface
     {
         $category = $this->categoryFactory->create();
+
+        // The attribute is required with no default, so an omitted value would fail the save.
+        $arguments['is_active'] ??= true;
 
         $this->fieldApplier->applyOptional($category, $arguments);
 

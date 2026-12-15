@@ -62,4 +62,47 @@ class CategoryCreateTest extends TestCase
 
         $this->assertSame(['switch:0', 'save', 'switch:1'], $calls);
     }
+
+    public function testDefaultsIsActiveToTrueWhenOmitted(): void
+    {
+        $this->assertSame(true, $this->argumentsReachingApplier(['name' => 'New', 'parent_id' => 2])['is_active']);
+    }
+
+    public function testKeepsExplicitIsActive(): void
+    {
+        $arguments = ['name' => 'New', 'parent_id' => 2, 'is_active' => false];
+
+        $this->assertSame(false, $this->argumentsReachingApplier($arguments)['is_active']);
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed>
+     */
+    private function argumentsReachingApplier(array $arguments): array
+    {
+        $category = $this->createMock(CategoryInterface::class);
+        $factory = $this->createMock(CategoryInterfaceFactory::class);
+        $factory->method('create')->willReturn($category);
+
+        $repository = $this->createMock(CategoryRepositoryInterface::class);
+        $repository->method('save')->willReturn($category);
+
+        $currentStore = $this->createMock(StoreInterface::class);
+        $currentStore->method('getId')->willReturn(0);
+        $storeManager = $this->createMock(StoreManagerInterface::class);
+        $storeManager->method('getStore')->willReturn($currentStore);
+
+        $seen = [];
+        $applier = $this->createMock(CategoryFieldApplier::class);
+        $applier->method('applyOptional')
+            ->willReturnCallback(function (CategoryInterface $c, array $args) use (&$seen): void {
+                $seen = $args;
+            });
+
+        $tool = new CategoryCreate($repository, $factory, $applier, new StoreScope($storeManager));
+        $tool->execute($arguments);
+
+        return $seen;
+    }
 }
