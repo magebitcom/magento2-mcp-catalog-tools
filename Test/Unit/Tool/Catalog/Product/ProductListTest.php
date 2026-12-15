@@ -17,6 +17,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ProductListTest extends TestCase
@@ -86,6 +87,7 @@ class ProductListTest extends TestCase
      * @dataProvider nonPriceSortProvider
      * @param array<string, mixed> $arguments
      */
+    #[DataProvider('nonPriceSortProvider')]
     public function testOtherSortsKeepTheStoreView(array $arguments): void
     {
         $calls = [];

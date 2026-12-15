@@ -98,36 +98,21 @@ class ProductFieldApplierTest extends TestCase
     }
 
     /**
-     * The extension interface is generated from the extension attribute config, which a unit run
-     * may or may not have loaded, so declare the category link accessors only when they are missing.
-     *
      * @return ProductExtensionInterface&MockObject
      */
     private function extensionMock(): ProductExtensionInterface&MockObject
     {
-        $missing = array_values(array_filter(
-            ['getCategoryLinks', 'setCategoryLinks'],
-            fn (string $method): bool => !method_exists(ProductExtensionInterface::class, $method)
-        ));
-        $builder = $this->getMockBuilder(ProductExtensionInterface::class);
-        if ($missing !== []) {
-            $builder->addMethods($missing);
-        }
-
-        return $builder->getMock();
+        return $this->createMock(ProductExtensionWithCategoryLinks::class);
     }
 
     /**
-     * `setCategoryIds()` is a magic setter on the product model.
-     *
      * @return Product&MockObject
      */
-    private function productMock(): Product
+    private function productMock(): Product&MockObject
     {
-        return $this->getMockBuilder(Product::class)
+        return $this->getMockBuilder(ProductWithCategoryIds::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getExtensionAttributes', 'setExtensionAttributes'])
-            ->addMethods(['setCategoryIds'])
+            ->onlyMethods(['getExtensionAttributes', 'setExtensionAttributes', 'setCategoryIds'])
             ->getMock();
     }
 
