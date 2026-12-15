@@ -113,11 +113,14 @@ class ProductListTest extends TestCase
     public function testSortByDescriptionExplainsPriceSorting(): void
     {
         $schema = $this->tool->getInputSchema();
-        $this->assertIsArray($schema['properties']);
-        $sortBy = $schema['properties']['sort_by'];
+        $properties = $schema['properties'];
+        $this->assertIsArray($properties);
+        $sortBy = $properties['sort_by'];
         $this->assertIsArray($sortBy);
-        $this->assertStringContainsString('default-scope values', (string) $sortBy['description']);
-        $this->assertStringContainsString('special and tier prices are not used', (string) $sortBy['description']);
+        $description = $sortBy['description'];
+        $this->assertIsString($description);
+        $this->assertStringContainsString('default-scope values', $description);
+        $this->assertStringContainsString('special and tier prices are not used', $description);
     }
 
     /**
