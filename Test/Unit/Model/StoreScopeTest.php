@@ -53,17 +53,17 @@ class StoreScopeTest extends TestCase
         $this->currentStoreIs(2);
         $this->recordScopeSwitches();
 
-        // Catch the error here, so the store switches can be checked after it.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('boom');
+
+        // Check the store switches while the error is passed on.
         try {
             $this->scope->run(0, function (): void {
                 throw new RuntimeException('boom');
             });
-            $this->fail('Expected the callable error to be passed on.');
-        } catch (RuntimeException $e) {
-            $this->assertSame('boom', $e->getMessage());
+        } finally {
+            $this->assertSame(['switch:0', 'switch:2'], $this->calls);
         }
-
-        $this->assertSame(['switch:0', 'switch:2'], $this->calls);
     }
 
     public function testDoesNotSwitchWhenAlreadyAtTargetScope(): void
