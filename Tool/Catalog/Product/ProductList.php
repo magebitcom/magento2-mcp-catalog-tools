@@ -20,8 +20,10 @@ use Magebit\Mcp\Model\Tool\WriteMode;
 use Magebit\Mcp\Model\Util\ResolverPipeline;
 use Magebit\McpCatalogTools\Api\ProductFieldResolverInterface;
 use Magebit\McpCatalogTools\Model\Search\ProductSearchCriteriaBuilder;
+use Magebit\McpCatalogTools\Model\StoreScope;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\Store;
 
 /**
  * MCP tool `catalog.product.list` — filtered + paged list of catalog products.
@@ -35,12 +37,14 @@ class ProductList implements ToolInterface
      * @param ProductRepositoryInterface $productRepository
      * @param ProductSearchCriteriaBuilder $searchBuilder
      * @param ResolverPipeline $pipeline
+     * @param StoreScope $storeScope
      * @param ProductFieldResolverInterface[] $fieldResolvers
      */
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly ProductSearchCriteriaBuilder $searchBuilder,
         private readonly ResolverPipeline $pipeline,
+        private readonly StoreScope $storeScope,
         private readonly array $fieldResolvers = []
     ) {
     }
@@ -69,7 +73,8 @@ class ProductList implements ToolInterface
         return 'Search catalog products with optional filters (sku, name, '
             . 'status, visibility, type_id, attribute_set_id, price range, '
             . 'qty range, category_id, website_id, created_at range, '
-            . 'updated_at range, has_special_price) and paging. Each row is the same shape as '
+            . 'updated_at range, has_special_price) and paging. Sorting by price returns default-scope values '
+            . 'and uses the base price attribute (special and tier prices are not used). Each row is the same shape as '
             . '`catalog_product_get`; use `fields`/`exclude` to narrow.';
     }
 
@@ -78,7 +83,7 @@ class ProductList implements ToolInterface
      */
     public function getInputSchema(): array
     {
-        return Schema::object()
+        $schema = Schema::object()
             ->with(Filters::describing(
                 'Filter clauses. Scalar or array values (array ⇒ IN); '
                 . '`sku` also accepts a `*glob*` wildcard.',
@@ -111,6 +116,15 @@ class ProductList implements ToolInterface
                 . 'listings.'
             ))
             ->toArray();
+
+        $sortBy = $schema['properties']['sort_by'] ?? null;
+        if (is_array($sortBy) && is_string($sortBy['description'] ?? null)) {
+            $schema['properties']['sort_by']['description'] = $sortBy['description']
+                . ' Sorting by `price` returns default-scope values and sorts by the base `price` attribute '
+                . '(special and tier prices are not used).';
+        }
+
+        return $schema;
     }
 
     /**
@@ -143,7 +157,13 @@ class ProductList implements ToolInterface
     public function execute(array $arguments): ToolResultInterface
     {
         $criteria = $this->searchBuilder->build($arguments);
-        $result = $this->productRepository->getList($criteria);
+        $listProducts = fn () => $this->productRepository->getList($criteria);
+        // The core collection sorts by price through the website price index, which hides disabled and
+        // unindexed products in a store view; the default scope lists the whole catalogue. Other sorts
+        // keep the store view's own values.
+        $result = ($arguments['sort_by'] ?? null) === 'price'
+            ? $this->storeScope->run(Store::DEFAULT_STORE_ID, $listProducts)
+            : $listProducts();
 
         $plan = $this->pipeline->plan($this->fieldResolvers, $arguments);
 

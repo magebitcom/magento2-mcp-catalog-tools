@@ -120,6 +120,24 @@ class ProductSearchCriteriaBuilderTest extends TestCase
         $this->builder()->build(['filters' => ['status' => true]]);
     }
 
+    public function testStatusFalseFiltersOnDisabledValue(): void
+    {
+        $this->criteriaBuilder->expects($this->atLeastOnce())
+            ->method('addFilter')
+            ->with('status', 2);
+
+        $this->builder()->build(['filters' => ['status' => false]]);
+    }
+
+    public function testStatusStringFalseFiltersOnDisabledValue(): void
+    {
+        $this->criteriaBuilder->expects($this->atLeastOnce())
+            ->method('addFilter')
+            ->with('status', 2);
+
+        $this->builder()->build(['filters' => ['status' => 'false']]);
+    }
+
     public function testStatusStringTrueCoerces(): void
     {
         $this->criteriaBuilder->expects($this->atLeastOnce())
