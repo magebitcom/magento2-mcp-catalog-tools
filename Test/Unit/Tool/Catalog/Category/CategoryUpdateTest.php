@@ -123,8 +123,11 @@ class CategoryUpdateTest extends TestCase
     public function testStoreIdDescriptionStatesGlobalDefault(): void
     {
         $schema = $this->tool->getInputSchema();
-        $this->assertIsArray($schema['properties']);
-        $description = $schema['properties']['store_id']['description'];
+        $properties = $schema['properties'];
+        $this->assertIsArray($properties);
+        $storeId = $properties['store_id'] ?? null;
+        $this->assertIsArray($storeId);
+        $description = $storeId['description'] ?? null;
         $this->assertIsString($description);
         $this->assertStringContainsString('global', strtolower($description));
         $this->assertStringContainsString('global', strtolower($this->tool->getDescription()));

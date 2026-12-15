@@ -17,6 +17,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ProductListTest extends TestCase
@@ -86,6 +87,7 @@ class ProductListTest extends TestCase
      * @dataProvider nonPriceSortProvider
      * @param array<string, mixed> $arguments
      */
+    #[DataProvider('nonPriceSortProvider')]
     public function testOtherSortsKeepTheStoreView(array $arguments): void
     {
         $calls = [];
@@ -111,11 +113,14 @@ class ProductListTest extends TestCase
     public function testSortByDescriptionExplainsPriceSorting(): void
     {
         $schema = $this->tool->getInputSchema();
-        $this->assertIsArray($schema['properties']);
-        $sortBy = $schema['properties']['sort_by'];
+        $properties = $schema['properties'];
+        $this->assertIsArray($properties);
+        $sortBy = $properties['sort_by'];
         $this->assertIsArray($sortBy);
-        $this->assertStringContainsString('default-scope values', (string) $sortBy['description']);
-        $this->assertStringContainsString('special and tier prices are not used', (string) $sortBy['description']);
+        $description = $sortBy['description'];
+        $this->assertIsString($description);
+        $this->assertStringContainsString('default-scope values', $description);
+        $this->assertStringContainsString('special and tier prices are not used', $description);
     }
 
     /**
