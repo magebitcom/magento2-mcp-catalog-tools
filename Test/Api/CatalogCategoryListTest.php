@@ -50,9 +50,13 @@ class CatalogCategoryListTest extends McpTestCase
         $this->assertJsonRpcSuccess($response);
         $payload = $this->decodePayload($response);
 
-        self::assertIsArray($payload['items'] ?? null);
-        foreach ($payload['items'] as $row) {
-            $level = $row['tree']['level'] ?? null;
+        $items = $payload['items'] ?? null;
+        self::assertIsArray($items);
+        foreach ($items as $row) {
+            self::assertIsArray($row);
+            $tree = $row['tree'] ?? null;
+            self::assertIsArray($tree);
+            $level = $tree['level'] ?? null;
             self::assertIsInt($level);
             self::assertLessThanOrEqual(1, $level);
         }
@@ -70,7 +74,11 @@ class CatalogCategoryListTest extends McpTestCase
         self::assertIsArray($result);
         $content = $result['content'] ?? null;
         self::assertIsArray($content);
-        $decoded = json_decode((string) ($content[0]['text'] ?? ''), true);
+        $item = $content[0] ?? null;
+        self::assertIsArray($item);
+        $text = $item['text'] ?? null;
+        self::assertIsString($text);
+        $decoded = json_decode($text, true);
         self::assertIsArray($decoded);
         return $decoded;
     }
