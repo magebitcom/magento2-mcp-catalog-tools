@@ -57,7 +57,9 @@ class CatalogProductListTest extends McpTestCase
         foreach (['identity', 'state', 'pricing', 'stock', 'timestamps'] as $key) {
             self::assertArrayHasKey($key, $first, sprintf('Row missing %s slice.', $key));
         }
-        self::assertArrayHasKey('sku', $first['identity']);
+        $identity = $first['identity'];
+        self::assertIsArray($identity);
+        self::assertArrayHasKey('sku', $identity);
     }
 
     public function testListRejectsUnknownFilterKey(): void
@@ -85,7 +87,9 @@ class CatalogProductListTest extends McpTestCase
         $first = $content[0];
         self::assertIsArray($first);
         self::assertSame('text', $first['type'] ?? null);
-        $decoded = json_decode((string) ($first['text'] ?? ''), true);
+        $text = $first['text'] ?? null;
+        self::assertIsString($text);
+        $decoded = json_decode($text, true);
         self::assertIsArray($decoded);
         return $decoded;
     }

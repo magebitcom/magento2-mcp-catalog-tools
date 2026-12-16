@@ -43,7 +43,11 @@ class CatalogCategoryUpdateTest extends McpTestCase
         self::assertIsArray($result);
         $content = $result['content'] ?? null;
         self::assertIsArray($content);
-        $payload = json_decode((string) ($content[0]['text'] ?? ''), true);
+        $item = $content[0] ?? null;
+        self::assertIsArray($item);
+        $text = $item['text'] ?? null;
+        self::assertIsString($text);
+        $payload = json_decode($text, true);
         self::assertIsArray($payload);
         self::assertSame(333, $payload['entity_id'] ?? null);
         self::assertSame($newName, $payload['name'] ?? null);

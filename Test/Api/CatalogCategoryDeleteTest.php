@@ -45,10 +45,14 @@ class CatalogCategoryDeleteTest extends McpTestCase
         self::assertIsArray($result);
         $content = $result['content'] ?? null;
         self::assertIsArray($content);
-        $payload = json_decode((string) ($content[0]['text'] ?? ''), true);
+        $item = $content[0] ?? null;
+        self::assertIsArray($item);
+        $text = $item['text'] ?? null;
+        self::assertIsString($text);
+        $payload = json_decode($text, true);
         self::assertIsArray($payload);
         self::assertTrue($payload['deleted'] ?? false);
-        self::assertSame(333, (int) ($payload['entity_id'] ?? 0));
+        self::assertSame(333, $payload['entity_id'] ?? null);
 
         // The category is actually gone — repository::get throws.
         /** @var CategoryRepositoryInterface $repo */

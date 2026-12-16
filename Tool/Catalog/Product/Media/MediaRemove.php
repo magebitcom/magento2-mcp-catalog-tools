@@ -17,8 +17,10 @@ use Magebit\Mcp\Model\Tool\Schema\Schema;
 use Magebit\Mcp\Model\Tool\ToolResult;
 use Magebit\Mcp\Model\Tool\WriteMode;
 use Magebit\McpCatalogTools\Model\EntityFinder;
+use Magebit\McpCatalogTools\Model\StoreScope;
 use Magento\Catalog\Api\ProductAttributeMediaGalleryManagementInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\Store;
 
 /**
  * MCP write tool `catalog.product.media.remove`. Detaches the gallery entry and
@@ -33,10 +35,12 @@ class MediaRemove implements ToolInterface, UnderlyingAclAwareInterface
     /**
      * @param EntityFinder $entityFinder
      * @param ProductAttributeMediaGalleryManagementInterface $galleryManagement
+     * @param StoreScope $storeScope
      */
     public function __construct(
         private readonly EntityFinder $entityFinder,
-        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement
+        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement,
+        private readonly StoreScope $storeScope
     ) {
     }
 
@@ -63,7 +67,7 @@ class MediaRemove implements ToolInterface, UnderlyingAclAwareInterface
     {
         return 'Permanently remove an image from a product gallery. Identify the '
             . 'product by `id` or `sku` and the image by `entry_id`. The image '
-            . 'file is deleted, not just unlinked.';
+            . 'file is deleted, not just unlinked, for every store view.';
     }
 
     /**
@@ -122,16 +126,21 @@ class MediaRemove implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
-        $product = $this->entityFinder->productFrom($arguments);
+        $product = $this->entityFinder->productFrom($arguments, Store::DEFAULT_STORE_ID);
         $sku = (string) $product->getSku();
         $entryId = isset($arguments['entry_id']) && is_numeric($arguments['entry_id'])
             ? (int) $arguments['entry_id']
             : 0;
 
-        $entry = $this->galleryManagement->get($sku, $entryId);
-        $file = $entry->getFile();
+        // The gallery is removed through a product save, which writes per scope; pin the default one.
+        [$file, $removed] = $this->storeScope->run(
+            Store::DEFAULT_STORE_ID,
+            function () use ($sku, $entryId): array {
+                $file = $this->galleryManagement->get($sku, $entryId)->getFile();
 
-        $removed = $this->galleryManagement->remove($sku, $entryId);
+                return [$file, $this->galleryManagement->remove($sku, $entryId)];
+            }
+        );
 
         $payload = [
             'removed' => (bool) $removed,
