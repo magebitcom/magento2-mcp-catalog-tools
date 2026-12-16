@@ -16,6 +16,7 @@ use Magento\Eav\Model\Config;
 use Magento\Eav\Model\Entity\Attribute\Source\AbstractSource;
 use Magento\Eav\Model\Entity\Attribute\Source\Table;
 use Magento\Framework\Api\AttributeValue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CustomAttributesResolverTest extends TestCase
@@ -25,6 +26,7 @@ class CustomAttributesResolverTest extends TestCase
      * @param class-string<AbstractSource> $sourceClass
      * @param array<string, mixed> $expectedValueLabels
      */
+    #[DataProvider('attributeValues')]
     public function testAddsLabelsWithoutChangingRawValues(
         mixed $value,
         bool $usesSource,
