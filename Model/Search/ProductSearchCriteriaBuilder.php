@@ -10,6 +10,7 @@ namespace Magebit\McpCatalogTools\Model\Search;
 
 use Magebit\McpCatalogTools\Api\ProductFilterTranslatorInterface;
 use Magento\Catalog\Api\Data\ProductInterface;
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\Api\SortOrder;
@@ -96,7 +97,12 @@ class ProductSearchCriteriaBuilder
                 return;
 
             case ProductInterface::STATUS:
-                $this->addBooleanFilter(ProductInterface::STATUS, $value);
+                $this->addBooleanFilter(
+                    ProductInterface::STATUS,
+                    $value,
+                    Status::STATUS_ENABLED,
+                    Status::STATUS_DISABLED
+                );
                 return;
 
             case ProductInterface::VISIBILITY:
@@ -195,31 +201,34 @@ class ProductSearchCriteriaBuilder
     }
 
     /**
-     * Apply a 0/1 equality filter, accepting bool, int, or canonical string forms.
+     * Apply a boolean equality filter, accepting bool, 0/1 int, or canonical string forms.
+     * `$trueValue` / `$falseValue` are the stored values: a product's status is 1 or 2, never 0.
      *
      * @param string $field
      * @param mixed $value
+     * @param int $trueValue
+     * @param int $falseValue
      * @return void
      * @throws LocalizedException
      */
-    private function addBooleanFilter(string $field, mixed $value): void
+    private function addBooleanFilter(string $field, mixed $value, int $trueValue, int $falseValue): void
     {
         if (is_bool($value)) {
-            $this->criteriaBuilder->addFilter($field, $value ? 1 : 0);
+            $this->criteriaBuilder->addFilter($field, $value ? $trueValue : $falseValue);
             return;
         }
         if (is_int($value) && ($value === 0 || $value === 1)) {
-            $this->criteriaBuilder->addFilter($field, $value);
+            $this->criteriaBuilder->addFilter($field, $value === 1 ? $trueValue : $falseValue);
             return;
         }
         if (is_string($value)) {
             $lower = strtolower($value);
             if (in_array($lower, ['1', 'true', 'yes'], true)) {
-                $this->criteriaBuilder->addFilter($field, 1);
+                $this->criteriaBuilder->addFilter($field, $trueValue);
                 return;
             }
             if (in_array($lower, ['0', 'false', 'no'], true)) {
-                $this->criteriaBuilder->addFilter($field, 0);
+                $this->criteriaBuilder->addFilter($field, $falseValue);
                 return;
             }
         }

@@ -29,7 +29,7 @@ use Magento\Store\Model\StoreManagerInterface;
  * MCP write tool `catalog.product.update`.
  *
  * PATCH-style: only fields present in the call are applied; omitted
- * `website_ids` / `category_ids` keep their existing assignments.
+ * `website_ids` / `category_ids` keep their existing assignments, and a given list replaces them.
  */
 class ProductUpdate implements ToolInterface, UnderlyingAclAwareInterface
 {
@@ -74,7 +74,8 @@ class ProductUpdate implements ToolInterface, UnderlyingAclAwareInterface
         return 'Partial update of a catalog product. Identify the product '
             . 'with either `id` or `sku`. Only fields you provide are '
             . 'touched; omit `website_ids` / `category_ids` to keep existing '
-            . 'assignments. Use `new_sku` to rename — URLs using the old SKU '
+            . 'assignments. A given `website_ids` / `category_ids` replaces the '
+            . 'whole set (`[]` removes every assignment). Use `new_sku` to rename — URLs using the old SKU '
             . 'will 404. A product\'s `type_id` and `attribute_set_id` are '
             . 'fixed at creation and cannot be changed here, mirroring the '
             . 'admin UI. Saves at global/default scope unless `store_code` '

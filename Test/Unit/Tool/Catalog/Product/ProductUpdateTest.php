@@ -57,9 +57,11 @@ class ProductUpdateTest extends TestCase
     public function testSchemaExposesStoreCode(): void
     {
         $schema = $this->tool->getInputSchema();
-        $this->assertIsArray($schema['properties']);
-        $this->assertArrayHasKey('store_code', $schema['properties']);
-        $this->assertSame('string', $schema['properties']['store_code']['type']);
+        $properties = $schema['properties'];
+        $this->assertIsArray($properties);
+        $storeCode = $properties['store_code'] ?? null;
+        $this->assertIsArray($storeCode);
+        $this->assertSame('string', $storeCode['type'] ?? null);
     }
 
     public function testLoadsAndSavesAtAdminScopeByDefault(): void

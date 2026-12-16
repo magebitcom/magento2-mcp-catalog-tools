@@ -20,8 +20,13 @@ use Magebit\Mcp\Model\Tool\ToolResult;
 use Magebit\Mcp\Model\Tool\WriteMode;
 use Magebit\McpCatalogTools\Model\EntityFinder;
 use Magebit\McpCatalogTools\Model\Media\MediaGalleryEntryBuilder;
+use Magebit\McpCatalogTools\Model\StoreScope;
+use Magento\Catalog\Api\Data\ProductAttributeMediaGalleryEntryInterface;
+use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductAttributeMediaGalleryManagementInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Store\Model\Store;
 
 /**
  * MCP write tool `catalog.product.media.update`. PATCH-style: only the metadata
@@ -37,11 +42,13 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
      * @param EntityFinder $entityFinder
      * @param MediaGalleryEntryBuilder $entryBuilder
      * @param ProductAttributeMediaGalleryManagementInterface $galleryManagement
+     * @param StoreScope $storeScope
      */
     public function __construct(
         private readonly EntityFinder $entityFinder,
         private readonly MediaGalleryEntryBuilder $entryBuilder,
-        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement
+        private readonly ProductAttributeMediaGalleryManagementInterface $galleryManagement,
+        private readonly StoreScope $storeScope
     ) {
     }
 
@@ -72,7 +79,8 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
             . '`catalog_product_media_add`, and listed in the `media_gallery` '
             . 'slice of `catalog_product_get`). Only the fields you pass are '
             . 'changed. Replacing the image file itself is not supported — '
-            . 'remove the entry and add a new one.';
+            . 'remove the entry and add a new one. Changes are saved at '
+            . 'global/default scope.';
     }
 
     /**
@@ -144,18 +152,25 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
      */
     public function execute(array $arguments): ToolResultInterface
     {
-        $product = $this->entityFinder->productFrom($arguments);
-        $sku = (string) $product->getSku();
         $entryId = isset($arguments['entry_id']) && is_numeric($arguments['entry_id'])
             ? (int) $arguments['entry_id']
             : 0;
 
-        $entry = $this->galleryManagement->get($sku, $entryId);
-        $this->entryBuilder->applyPatch($entry, $arguments);
+        // Roles, label, position and "disabled" are stored per scope. The `/mcp` endpoint runs in a
+        // store view, so without pinning the default scope they would land on that store view only.
+        [$sku, $updated] = $this->storeScope->run(
+            Store::DEFAULT_STORE_ID,
+            function () use ($arguments, $entryId): array {
+                $product = $this->entityFinder->productFrom($arguments, Store::DEFAULT_STORE_ID);
+                $sku = (string) $product->getSku();
 
-        $this->galleryManagement->update($sku, $entry);
+                $entry = $this->findEntry($product, $entryId);
+                $this->entryBuilder->applyPatch($entry, $arguments);
+                $this->galleryManagement->update($sku, $entry);
 
-        $updated = $this->galleryManagement->get($sku, $entryId);
+                return [$sku, $this->galleryManagement->get($sku, $entryId)];
+            }
+        );
         $file = $updated->getFile();
 
         $payload = [
@@ -180,5 +195,27 @@ class MediaUpdate implements ToolInterface, UnderlyingAclAwareInterface
                 'entry_id' => $entryId,
             ]
         );
+    }
+
+    /**
+     * Take the entry from the loaded product instead of the gallery management `get()`.
+     *
+     * `get()` attaches the image file as base64 `content`, which `update()` treats as a new
+     * upload and saves under a new file name (`_1`), orphaning the old file.
+     *
+     * @param ProductInterface $product
+     * @param int $entryId
+     * @return ProductAttributeMediaGalleryEntryInterface
+     * @throws NoSuchEntityException
+     */
+    private function findEntry(ProductInterface $product, int $entryId): ProductAttributeMediaGalleryEntryInterface
+    {
+        foreach ($product->getMediaGalleryEntries() ?? [] as $entry) {
+            if ((int) $entry->getId() === $entryId) {
+                return $entry;
+            }
+        }
+
+        throw new NoSuchEntityException(__("The image doesn't exist. Verify and try again."));
     }
 }

@@ -80,7 +80,11 @@ class CatalogCategoryGetTest extends McpTestCase
         self::assertIsArray($result);
         $content = $result['content'] ?? null;
         self::assertIsArray($content);
-        $decoded = json_decode((string) ($content[0]['text'] ?? ''), true);
+        $item = $content[0] ?? null;
+        self::assertIsArray($item);
+        $text = $item['text'] ?? null;
+        self::assertIsString($text);
+        $decoded = json_decode($text, true);
         self::assertIsArray($decoded);
         return $decoded;
     }
