@@ -51,19 +51,19 @@ class StoreScopeTest extends TestCase
     public function testRestoresPreviousScopeWhenCallableThrows(): void
     {
         $this->currentStoreIs(2);
-
-        // Mock expectations are verified after the test body, so they still
-        // assert the restore even though the exception aborts the method.
-        $this->storeManager->expects($this->exactly(2))
-            ->method('setCurrentStore')
-            ->withConsecutive([$this->identicalTo(0)], [$this->identicalTo(2)]);
+        $this->recordScopeSwitches();
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('boom');
 
-        $this->scope->run(0, function (): void {
-            throw new RuntimeException('boom');
-        });
+        // Check the store switches while the error is passed on.
+        try {
+            $this->scope->run(0, function (): void {
+                throw new RuntimeException('boom');
+            });
+        } finally {
+            $this->assertSame(['switch:0', 'switch:2'], $this->calls);
+        }
     }
 
     public function testDoesNotSwitchWhenAlreadyAtTargetScope(): void

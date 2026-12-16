@@ -80,10 +80,15 @@ class CatalogCategoryCreateTest extends McpTestCase
         self::assertIsArray($result);
         $content = $result['content'] ?? null;
         self::assertIsArray($content);
-        $payload = json_decode((string) ($content[0]['text'] ?? ''), true);
+        $item = $content[0] ?? null;
+        self::assertIsArray($item);
+        $text = $item['text'] ?? null;
+        self::assertIsString($text);
+        $payload = json_decode($text, true);
         self::assertIsArray($payload);
 
-        $entityId = (int) ($payload['entity_id'] ?? 0);
+        $entityId = $payload['entity_id'] ?? null;
+        self::assertIsInt($entityId);
         self::assertGreaterThan(0, $entityId);
         $this->createdCategoryId = $entityId;
 
