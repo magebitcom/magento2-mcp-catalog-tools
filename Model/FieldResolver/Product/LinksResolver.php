@@ -58,12 +58,14 @@ class LinksResolver implements ProductFieldResolverInterface
             if (!isset($grouped[$type])) {
                 $grouped[$type] = [];
             }
-            $extension = $link->getExtensionAttributes();
-            $position = null;
-            if ($extension !== null && method_exists($extension, 'getPosition')) {
-                $raw = $extension->getPosition();
-                $position = $raw !== null ? (int) $raw : null;
+            $raw = $link->getPosition();
+            if ($raw === null) {
+                $extension = $link->getExtensionAttributes();
+                if ($extension !== null && method_exists($extension, 'getPosition')) {
+                    $raw = $extension->getPosition();
+                }
             }
+            $position = $raw !== null ? (int) $raw : null;
             $grouped[$type][] = [
                 'linked_sku' => (string) $link->getLinkedProductSku(),
                 'linked_type' => (string) $link->getLinkedProductType(),
