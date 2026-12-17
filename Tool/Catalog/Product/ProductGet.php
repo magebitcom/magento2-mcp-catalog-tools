@@ -66,6 +66,8 @@ class ProductGet implements ToolInterface
             . 'response is composed from registered field resolvers — use '
             . '`fields` to narrow or `exclude` to drop slices (e.g. '
             . '`exclude: ["media", "custom_attributes"]` for a leaner payload). '
+            . 'The `custom_attributes` slice includes the raw EAV values, plus '
+            . '`attribute_labels` and `value_labels` keyed by attribute code. '
             . 'The `type_options` slice describes configurable-product '
             . 'configuration attributes (and variant entity ids) and '
             . 'bundle-product options (title, type, required flag, linked '
