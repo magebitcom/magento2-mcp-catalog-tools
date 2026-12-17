@@ -25,6 +25,7 @@ class CustomAttributesResolverTest extends TestCase
      * @dataProvider attributeValues
      * @param class-string<AbstractSource> $sourceClass
      * @param array<string, mixed> $expectedValueLabels
+     * @param string $frontendInput
      */
     #[DataProvider('attributeValues')]
     public function testAddsLabelsWithoutChangingRawValues(
@@ -32,7 +33,8 @@ class CustomAttributesResolverTest extends TestCase
         bool $usesSource,
         string $sourceClass,
         bool $expectsLookup,
-        array $expectedValueLabels
+        array $expectedValueLabels,
+        string $frontendInput
     ): void {
         $source = $this->createMock($sourceClass);
         if ($expectsLookup) {
@@ -49,6 +51,7 @@ class CustomAttributesResolverTest extends TestCase
         $eavAttribute->method('getStoreLabel')->willReturn('Color');
         $eavAttribute->method('usesSource')->willReturn($usesSource);
         $eavAttribute->method('getSource')->willReturn($source);
+        $eavAttribute->method('getFrontendInput')->willReturn($frontendInput);
         $eavConfig = $this->createMock(Config::class);
         $eavConfig->method('getAttribute')->willReturn($eavAttribute);
 
@@ -69,19 +72,21 @@ class CustomAttributesResolverTest extends TestCase
     }
 
     /**
-     * @return array<string, array{mixed, bool, class-string<AbstractSource>, bool, array<string, mixed>}>
+     * @return array<string, array{mixed, bool, class-string<AbstractSource>, bool, array<string, mixed>, string}>
      */
     public static function attributeValues(): array
     {
         return [
-            'select' => ['5519', true, Table::class, true, ['color' => 'Black']],
-            'multiselect' => ['5519,5520', true, Table::class, true, ['color' => ['Black', 'White']]],
-            'zero option' => [0, true, Table::class, true, ['color' => 'No']],
-            'unknown option' => ['999999', true, Table::class, true, ['color' => null]],
-            'text' => ['Free text', false, Table::class, false, []],
-            'empty' => ['', true, Table::class, false, []],
-            'null' => [null, true, Table::class, false, []],
-            'entity-specific source' => ['Foo.xml', true, AbstractLayoutUpdate::class, false, []],
+            'select' => ['5519', true, Table::class, true, ['color' => 'Black'], 'select'],
+            'multiselect' => ['5519,5520', true, Table::class, true, ['color' => ['Black', 'White']], 'multiselect'],
+            'multiselect with one value' => ['5519', true, Table::class, true, ['color' => ['Black']], 'multiselect'],
+            'multiselect with unknown value' => ['999999', true, Table::class, true, ['color' => []], 'multiselect'],
+            'zero option' => [0, true, Table::class, true, ['color' => 'No'], 'select'],
+            'unknown option' => ['999999', true, Table::class, true, ['color' => null], 'select'],
+            'text' => ['Free text', false, Table::class, false, [], 'text'],
+            'empty' => ['', true, Table::class, false, [], 'select'],
+            'null' => [null, true, Table::class, false, [], 'select'],
+            'entity-specific source' => ['Foo.xml', true, AbstractLayoutUpdate::class, false, [], 'select'],
         ];
     }
 }

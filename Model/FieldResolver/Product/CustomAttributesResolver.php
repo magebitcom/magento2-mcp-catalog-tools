@@ -102,7 +102,11 @@ class CustomAttributesResolver implements ProductFieldResolverInterface
             if ($eavAttribute->usesSource() && (is_int($value) || (is_string($value) && $value !== ''))
                 && !$eavAttribute->getSource() instanceof SpecificSourceInterface
             ) {
-                $valueLabels[$code] = $this->optionLabels($eavAttribute->getSource(), (string) $value);
+                $valueLabels[$code] = $this->optionLabels(
+                    $eavAttribute->getSource(),
+                    (string) $value,
+                    $eavAttribute->getFrontendInput() === 'multiselect'
+                );
             }
         }
 
@@ -112,12 +116,14 @@ class CustomAttributesResolver implements ProductFieldResolverInterface
     /**
      * Labels of the selected option(s), matched like Magento's GraphQL `selected_options`.
      * getAllOptions() is cached per attribute, so a product list costs one query per attribute.
+     * A multiselect always returns an array, even with one or no matching option.
      *
      * @param SourceInterface $source
      * @param string $value
+     * @param bool $isMultiselect
      * @return string|array<int, string>|null
      */
-    private function optionLabels(SourceInterface $source, string $value): string|array|null
+    private function optionLabels(SourceInterface $source, string $value, bool $isMultiselect): string|array|null
     {
         $selected = explode(',', $value);
         $labels = [];
@@ -130,6 +136,6 @@ class CustomAttributesResolver implements ProductFieldResolverInterface
             }
         }
 
-        return count($selected) > 1 ? $labels : ($labels[0] ?? null);
+        return $isMultiselect ? $labels : ($labels[0] ?? null);
     }
 }
